@@ -1,0 +1,19 @@
+# Derived FreeSWITCH image: the ARM64 bytedesk image with our config patches
+# baked in via COPY (NOT bind-mount).
+#
+# The bytedesk entrypoint runs `sed -i` on these config files at every startup
+# (default password, IPv6, event_socket). Bind-mounting a file breaks `sed -i`
+# ("cannot rename ...: Device or resource busy"), so the entrypoint dies and the
+# container crash-loops. COPYing the files in makes them regular files in the
+# image layer, so the entrypoint's sed still works and our edits persist.
+#
+# The copied files are pre-patched copies of the image's OWN config
+# (see config/freeswitch/fs-image/README.md):
+#   - vars.xml:     external_rtp/sip_ip = $${local_ip_v4} (no STUN/WAN IP in SDP)
+#   - default.xml:  removed the 10s default_password warning sleep
+#   - internal.xml: enable-timer=false (SIP session timers off)
+FROM bytedesk/freeswitch:latest
+
+COPY config/freeswitch/fs-image/vars.xml     /usr/local/freeswitch/etc/freeswitch/vars.xml
+COPY config/freeswitch/fs-image/default.xml  /usr/local/freeswitch/etc/freeswitch/dialplan/default.xml
+COPY config/freeswitch/fs-image/internal.xml /usr/local/freeswitch/etc/freeswitch/sip_profiles/internal.xml

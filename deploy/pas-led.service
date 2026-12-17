@@ -1,0 +1,26 @@
+# systemd unit for the PAS LED GPIO daemon — an alternative to running it under PM2.
+#
+# Install:
+#   1. Edit User= and the two absolute paths below to match your Pi (systemd needs
+#      absolute paths; e.g. replace /home/pi/pas-engine with your clone location).
+#   2. Ensure the User is in the 'gpio' group:  sudo usermod -aG gpio <user>
+#   3. sudo cp deploy/pas-led.service /etc/systemd/system/
+#      sudo systemctl daemon-reload && sudo systemctl enable --now pas-led
+#   4. Check:  systemctl status pas-led   /   journalctl -u pas-led -f
+#
+# If you use PM2 for pas-led (ecosystem.config.js) you do NOT need this unit.
+
+[Unit]
+Description=PAS Engine LED GPIO Daemon
+After=network.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/pas-engine/pas-backend
+ExecStart=/home/pi/pas-engine/pas-backend/venv/bin/python /home/pi/pas-engine/pas-backend/services/led_controller.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

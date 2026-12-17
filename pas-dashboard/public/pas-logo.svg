@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="PAS Engine Logo">
+  <defs>
+    <linearGradient id="pas-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1D6CE0" />
+      <stop offset="55%" stop-color="#0F52BA" />
+      <stop offset="100%" stop-color="#0A357A" />
+    </linearGradient>
+    <linearGradient id="pas-wave" x1="36" y1="16" x2="54" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60A5FA" />
+      <stop offset="100%" stop-color="#34D399" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#pas-bg)" />
+  <rect x="3" y="3" width="58" height="58" rx="14" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.5" />
+  <!-- Broadcast horn / speaker body -->
+  <path
+    d="M14 27.5C14 25.843 15.343 24.5 17 24.5H22.2L33.4 17.3C34.73 16.44 36.5 17.4 36.5 18.98V45.02C36.5 46.6 34.73 47.56 33.4 46.7L22.2 39.5H17C15.343 39.5 14 38.157 14 36.5V27.5Z"
+    fill="#FFFFFF"
+  />
+  <!-- Acoustic handle / stand detail -->
+  <path
+    d="M19.5 39.5L22.2 46.8C22.6 47.85 23.6 48.5 24.72 48.5H26.4C27.2 48.5 27.76 47.7 27.46 46.96L24.5 39.5H19.5Z"
+    fill="#DBEAFE"
+  />
+  <!-- Inner acoustic wave -->
+  <path
+    d="M41.5 24.8C44.2 28.9 44.2 35.1 41.5 39.2"
+    stroke="#FFFFFF"
+    stroke-width="3.2"
+    stroke-linecap="round"
+  />
+  <!-- Outer broadcast wave -->
+  <path
+    d="M47 19.5C51.6 26.7 51.6 37.3 47 44.5"
+    stroke="url(#pas-wave)"
+    stroke-width="3.2"
+    stroke-linecap="round"
+  />
+  <!-- Live signal node -->
+  <circle cx="50.5" cy="14" r="3" fill="#34D399" />
+</svg>

@@ -1,0 +1,200 @@
+<include>
+  <!-- Main Entry -->
+  <extension name="pas_entry">
+    <condition field="destination_number" expression="^9090$">
+      <!-- Lock the call to G.711 (what the zone amplifier speaks) so bridging to
+           it later needs no codec-change re-INVITE on the caller leg, which the
+           softphone fails to answer and which drops the live broadcast. -->
+      <action application="set" data="absolute_codec_string=PCMA,PCMU"/>
+      <action application="answer"/>
+      <action application="set" data="api_hangup_hook=lua trigger_led.lua CALL:IDLE"/>
+      <action application="lua" data="trigger_led.lua CALL:RINGING"/>
+      <action application="sleep" data="300"/>
+      <!-- Clear any partial input from previous calls -->
+      <action application="set" data="pas_partial_input="/>
+      <action application="set" data="pas_retry_count=0"/>
+      <action application="set" data="pas_record_attempt=0"/>
+      <action application="set" data="pas_broadcast_session=${uuid}"/>
+      <!-- Default outcome for the call audit log. Every call that answers the
+           IVR starts as 'abandoned'; each terminal point (completed / failed)
+           overwrites this. If the caller hangs up mid-flow it stays abandoned.
+           esl_listener.py reads pas_outcome on CHANNEL_HANGUP to log the call. -->
+      <action application="set" data="pas_outcome=abandoned"/>
+      <action application="execute_extension" data="pas_play_welcome XML default"/>
+    </condition>
+  </extension>
+
+  <!-- Welcome with Barge-in -->
+  <extension name="pas_play_welcome">
+    <condition field="destination_number" expression="^pas_play_welcome$">
+      <action application="set" data="pas_pin_partial=${pas_partial_input}" inline="true"/>
+      <action application="set" data="pas_partial_input="/>
+      <condition field="${pas_pin_partial}" expression="^\d+$">
+        <action application="set" data="pin_entered=${pas_pin_partial}"/>
+        <action application="execute_extension" data="pas_auth_pin XML default"/>
+        <anti-action application="play_and_get_digits" data="0 4 3 15000 # /usr/share/freeswitch/sounds/custom/welcome.wav tone_stream://%(100,0,1000) pas_pin_buffer \d+"/>
+        <anti-action application="set" data="pin_entered=${pas_pin_buffer}"/>
+        <anti-action application="execute_extension" data="pas_auth_pin XML default"/>
+      </condition>
+    </condition>
+  </extension>
+
+  <!-- PIN Authentication -->
+  <extension name="pas_auth_pin">
+    <condition field="destination_number" expression="^pas_auth_pin$">
+      <action application="lua" data="pin_auth.lua"/>
+    </condition>
+  </extension>
+
+  <!-- Get remaining PIN digits -->
+  <extension name="pas_get_remaining_pin">
+    <condition field="destination_number" expression="^pas_get_remaining_pin$">
+      <action application="set" data="pas_pin_so_far=${pin_entered}" inline="true"/>
+      <action application="set" data="pas_pin_needed=$((4 - ${length(${pas_pin_so_far})}))" inline="true"/>
+      <action application="set" data="pas_pin_max=${pas_pin_needed}" inline="true"/>
+      <action application="play_and_get_digits" data="${pas_pin_needed} ${pas_pin_needed} 3 10000 # tone_stream://%(200,0,800) silence_stream://100 pas_pin_remaining \d+"/>
+      <action application="set" data="pin_entered=${pas_pin_so_far}${pas_pin_remaining}"/>
+      <action application="execute_extension" data="pas_auth_pin XML default"/>
+    </condition>
+  </extension>
+
+  <!-- Zone Selection with Barge-in -->
+  <extension name="pas_ask_zone">
+    <condition field="destination_number" expression="^pas_ask_zone$">
+      <action application="set" data="pas_zone_partial=${pas_partial_input}" inline="true"/>
+      <action application="set" data="pas_partial_input="/>
+      <condition field="${pas_zone_partial}" expression="^\d$">
+        <action application="set" data="zone_entered=${pas_zone_partial}"/>
+        <action application="execute_extension" data="pas_auth_zone XML default"/>
+        <anti-action application="play_and_get_digits" data="0 1 3 15000 # /usr/share/freeswitch/sounds/custom/zone_selection.wav tone_stream://%(100,0,1000) pas_zone_buffer \d"/>
+        <anti-action application="set" data="zone_entered=${pas_zone_buffer}"/>
+        <anti-action application="execute_extension" data="pas_auth_zone XML default"/>
+      </condition>
+    </condition>
+  </extension>
+
+  <!-- Zone Authentication -->
+  <extension name="pas_auth_zone">
+    <condition field="destination_number" expression="^pas_auth_zone$">
+      <action application="lua" data="zone_auth.lua"/>
+    </condition>
+  </extension>
+
+  <!-- Get Zone (fallback) -->
+  <extension name="pas_get_remaining_zone">
+    <condition field="destination_number" expression="^pas_get_remaining_zone$">
+      <action application="play_and_get_digits" data="1 1 3 10000 # tone_stream://%(200,0,800) silence_stream://100 zone_entered \d"/>
+      <action application="execute_extension" data="pas_auth_zone XML default"/>
+    </condition>
+  </extension>
+
+  <!-- Action Selection: Record or Live Broadcast with Barge-in -->
+  <extension name="pas_action_menu">
+    <condition field="destination_number" expression="^pas_action_menu$">
+      <!-- If we have partial input from zone interrupt, use it -->
+      <action application="set" data="pas_action_partial=${pas_partial_input}" inline="true"/>
+      <action application="set" data="pas_partial_input="/>
+      <condition field="${pas_action_partial}" expression="^[12]$">
+        <action application="set" data="pas_action_choice=${pas_action_partial}"/>
+        <action application="lua" data="pas_action_handler.lua"/>
+        <anti-action application="play_and_get_digits" data="0 1 3 10000 # /usr/share/freeswitch/sounds/custom/action_menu.wav tone_stream://%(100,0,1000) pas_action_choice [12]"/>
+        <anti-action application="lua" data="pas_action_handler.lua"/>
+      </condition>
+    </condition>
+  </extension>
+
+  <!-- Recording Flow -->
+  <extension name="pas_do_record">
+    <condition field="destination_number" expression="^pas_do_record$">
+      <action application="set" data="record_path=/shared/recordings/ann_${uuid}.wav"/>
+      <action application="set" data="playback_terminators=any"/>
+      <action application="playback" data="/usr/share/freeswitch/sounds/custom/recording_prompt.wav"/>
+      <action application="set" data="playback_terminators=#"/>
+      <action application="playback" data="tone_stream://%(200,0,800)"/>
+      <action application="lua" data="trigger_led.lua CALL:RECORDING"/>
+      <action application="record" data="${record_path} 60 200 0"/>
+      <action application="lua" data="trigger_led.lua CALL:ZONE:${zone_entered}"/>
+      <action application="execute_extension" data="pas_confirm XML default"/>
+    </condition>
+  </extension>
+
+  <!-- Confirmation: play back recording, ask 1=send / 2=re-record.
+       Must require a digit (min=1) so the call does not sit silently after a
+       "thank you" style confirmation prompt. Timeout / invalid still runs
+       pas_confirm.lua, which treats non-2 as confirm-and-end. -->
+  <extension name="pas_confirm">
+    <condition field="destination_number" expression="^pas_confirm$">
+      <action application="playback" data="${record_path}"/>
+      <action application="play_and_get_digits" data="1 1 2 10000 # /usr/share/freeswitch/sounds/custom/confirmation.wav /usr/share/freeswitch/sounds/custom/invalid_choice.wav user_choice [12]"/>
+      <action application="lua" data="pas_confirm.lua"/>
+    </condition>
+  </extension>
+
+  <!-- Record path end: always play goodbye then hang up.
+       Reached via transfer from pas_confirm.lua so we leave the nested
+       execute_extension stack (hangup from deep nesting is unreliable). -->
+  <extension name="pas_record_done">
+    <condition field="destination_number" expression="^pas_record_done$">
+      <action application="lua" data="trigger_led.lua CALL:IDLE"/>
+      <action application="sleep" data="300"/>
+      <action application="playback" data="/usr/share/freeswitch/sounds/custom/goodbye.wav"/>
+      <action application="hangup"/>
+    </condition>
+  </extension>
+
+  <!-- Live Broadcast Flow -->
+  <extension name="pas_live_broadcast">
+    <condition field="destination_number" expression="^pas_live_broadcast$">
+      <action application="set" data="pas_broadcast_start_time=${strepoch()}"/>
+      <action application="lua" data="pas_live_broadcast.lua"/>
+    </condition>
+  </extension>
+
+  <!-- Live Broadcast end: reached when the caller presses # during a live
+       broadcast (bind_digit_action in pas_live_broadcast.lua transfers here).
+       The transfer breaks the bridge, so the amp leg drops; we thank the caller
+       and hang up. -->
+  <extension name="pas_live_end">
+    <condition field="destination_number" expression="^pas_live_end$">
+      <action application="lua" data="trigger_led.lua CALL:IDLE"/>
+      <!-- Brief settle so the caller's media is flowing again after the bridge
+           tore down, otherwise the start of the thank-you can be clipped. -->
+      <action application="sleep" data="500"/>
+      <action application="playback" data="/usr/share/freeswitch/sounds/custom/goodbye.wav"/>
+      <action application="hangup"/>
+    </condition>
+  </extension>
+
+  <!-- Error Handlers -->
+  <extension name="pas_handle_pin_fail">
+    <condition field="destination_number" expression="^pas_handle_pin_fail$"/>
+    <condition field="${pas_pin_max}" expression="^1$">
+      <action application="playback" data="/usr/share/freeswitch/sounds/custom/invalid_pin.wav"/>
+      <action application="hangup"/>
+    </condition>
+    <condition field="destination_number" expression="^pas_handle_pin_fail$">
+      <action application="set" data="pas_retry_count=${expr(${pas_retry_count} + 1)}"/>
+      <condition field="${pas_retry_count}" expression="^[23]$">
+        <action application="playback" data="/usr/share/freeswitch/sounds/custom/invalid_pin.wav"/>
+        <action application="execute_extension" data="pas_play_welcome XML default"/>
+        <anti-action application="hangup"/>
+      </condition>
+    </condition>
+  </extension>
+
+  <extension name="pas_handle_zone_fail">
+    <condition field="destination_number" expression="^pas_handle_zone_fail$"/>
+    <condition field="${pas_zone_max}" expression="^1$">
+      <action application="playback" data="/usr/share/freeswitch/sounds/custom/invalid_zone.wav"/>
+      <action application="hangup"/>
+    </condition>
+    <condition field="destination_number" expression="^pas_handle_zone_fail$">
+      <action application="set" data="pas_retry_count=${expr(${pas_retry_count} + 1)}"/>
+      <condition field="${pas_retry_count}" expression="^[23]$">
+        <action application="playback" data="/usr/share/freeswitch/sounds/custom/invalid_zone.wav"/>
+        <action application="execute_extension" data="pas_ask_zone XML default"/>
+        <anti-action application="hangup"/>
+      </condition>
+    </condition>
+  </extension>
+</include>

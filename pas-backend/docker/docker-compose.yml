@@ -1,0 +1,115 @@
+# version: '3.8'
+
+# Log retention for the containers. Docker's json-file driver rotates by SIZE
+# only (no time-based retention), so cap each container at 5 × 20 MB = 100 MB.
+# This bounds SD-card usage — without it these logs grow unbounded and eventually
+# trip the disk-usage health alert. (PM2 apps get true 90-day rotation via
+# pm2-logrotate in update-appliance.sh.)
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+  # --- 1. Database (Schema Auto-Loaded) ---
+  postgres:
+    image: postgres:16-alpine
+    container_name: pas-postgres
+    logging: *default-logging
+    environment:
+      POSTGRES_USER: pas_admin
+      POSTGRES_PASSWORD: super_secret_password
+      POSTGRES_DB: pas_engine
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../migrations/schema.sql:/docker-entrypoint-initdb.d/init.sql
+    # Low memory tuning for Raspberry Pi
+    command: postgres -c shared_buffers=128MB -c max_connections=30
+    # Resource caps for a 4GB Raspberry Pi 5
+    mem_limit: 512m
+    # cpus: 1.0
+    restart: unless-stopped
+
+  # --- 2. Cache & Message Broker (Replaces RabbitMQ) ---
+  redis:
+    image: redis:7-alpine
+    container_name: pas-redis
+    logging: *default-logging
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    # Cache/locks only (no durable data) -> cap memory, evict LRU, disable RDB snapshots
+    command: redis-server --maxmemory 200mb --maxmemory-policy allkeys-lru --save ""
+    mem_limit: 256m
+    # cpus: 0.5
+    restart: unless-stopped
+
+  # --- 3. IVR ESL Listener ---
+  ivr-listener:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.api
+    container_name: pas-ivr-listener
+    logging: *default-logging
+    network_mode: "host"
+    working_dir: /app
+    command: python3 services/esl_listener.py
+    # Inherit DB/Redis/Azure config from the same .env the host services use.
+    env_file:
+      - ../.env
+    environment:
+      # Host networking: reach host-bound services on loopback. These override
+      # any values from .env and cover keys .env does not define.
+      - DB_HOST=127.0.0.1
+      # Connect to FreeSWITCH ESL on loopback — the ESL ACL "loopback.auto" only
+      # allows 127.x, so connecting via the LAN IP gets rejected and the listener
+      # crash-loops.
+      - FREESWITCH_HOST=127.0.0.1
+      - PYTHONPATH=/app
+    volumes:
+      - ..:/app
+      - ../recordings:/shared/recordings
+    depends_on:
+      - postgres
+    mem_limit: 256m
+    # cpus: 0.5
+    restart: unless-stopped
+
+  # --- 4. FreeSWITCH ---
+  # bytedesk/freeswitch is the ARM64-compatible image used on the Pi. Its config
+  # root (conf_dir) is /usr/local/freeswitch/etc/freeswitch and its share tree is
+  # /usr/local/freeswitch/share/freeswitch — NOT /etc/freeswitch or /usr/share.
+  # Mounts MUST target those paths or the custom IVR dialplan, ACL, and vars.xml
+  # are silently ignored (FreeSWITCH falls back to the image defaults).
+  freeswitch:
+    # Derived image with the three sed-conflicting config files baked in (see
+    # Dockerfile.freeswitch). Those files (vars.xml, default.xml, internal.xml)
+    # CANNOT be bind-mounted: the image entrypoint runs `sed -i` on them at boot,
+    # which fails on a mounted file ("device busy") and crash-loops the container.
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.freeswitch
+    container_name: pas-freeswitch
+    logging: *default-logging
+    network_mode: "host"
+    # Remaining custom files are additive (the entrypoint doesn't sed them) so
+    # bind-mounting them is safe: the IVR dialplan include, Lua scripts, prompts.
+    volumes:
+      - ../config/freeswitch/pas_ivr.xml:/usr/local/freeswitch/etc/freeswitch/dialplan/default/00_pas_ivr.xml
+      - ../config/freeswitch/logfile.conf.xml:/usr/local/freeswitch/etc/freeswitch/autoload_configs/logfile.conf.xml
+      - ../config/freeswitch/scripts:/usr/local/freeswitch/share/freeswitch/scripts
+      - ../config/freeswitch/sounds/custom:/usr/share/freeswitch/sounds/custom
+      - ../recordings:/shared/recordings
+    environment:
+      - PAS_API_URL=http://127.0.0.1:8000
+    mem_limit: 768m
+    # cpus: 1.5
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:

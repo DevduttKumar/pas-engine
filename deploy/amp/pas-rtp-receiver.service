@@ -1,0 +1,22 @@
+[Unit]
+Description=PAS RTP receiver — G.711/PCMA on udp:5004 to the amp speaker
+# The native zoneAmp firmware does NOT open a fixed RTP port, so this GStreamer
+# receiver is what plays announcements the Pi streams to udp:5004. Without it,
+# every power-cycle leaves nothing listening and the PA is silent until someone
+# re-runs gst-launch by hand. This unit makes it survive reboots unattended.
+After=network.target sound.target
+Wants=network.target
+# Never stop retrying — on a cold boot ALSA/network may not be ready for a few
+# seconds; keep restarting until the pipeline comes up.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+# Run via sh so gst-launch-1.0 resolves on PATH and the caps quoting is natural;
+# `exec` makes gst-launch the main PID systemd tracks and can stop cleanly.
+ExecStart=/bin/sh -c 'exec gst-launch-1.0 udpsrc port=5004 caps="application/x-rtp,media=audio,clock-rate=8000,encoding-name=PCMA" ! rtppcmadepay ! alawdec ! audioconvert ! audioresample ! alsasink device=plughw:0,0'
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

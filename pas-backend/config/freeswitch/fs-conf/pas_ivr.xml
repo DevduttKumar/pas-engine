@@ -1,0 +1,8 @@
+<include>
+  <extension name="PAS_Main_IVR">
+    <condition field="destination_number" expression="^8000$">
+      <action application="answer"/>
+      <action application="park"/>
+    </condition>
+  </extension>
+</include>

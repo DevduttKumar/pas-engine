@@ -1,0 +1,14 @@
+[Unit]
+Description=PAS one-shot identity regen for cloned golden images
+DefaultDependencies=no
+After=local-fs.target
+Before=ssh.service sshd.service pas-boot.service
+ConditionPathExists=/var/lib/pas/needs-firstboot-identity
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/pas-firstboot-identity.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

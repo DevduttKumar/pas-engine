@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+:root {
+  --background: #F8F9FA;
+  --foreground: #111827;
+  --primary: #0F52BA;
+  --primary-hover: #0A3d8F;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --font-sans: 'IBM Plex Sans', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --font-display: 'Space Grotesk', sans-serif;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: 'IBM Plex Sans', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Material Symbols sizing */
+.material-symbols-outlined {
+  font-variation-settings:
+    'FILL' 0,
+    'wght' 400,
+    'GRAD' 0,
+    'opsz' 24;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f1f1;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c1c1c1;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a1a1a1;
+}
+
+/* Input focus styles */
+.input-focus-ring:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(15, 82, 186, 0.2);
+  border-color: #0F52BA;
+}
+
+/* LED Animations */
+@keyframes blink-100 { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+@keyframes blink-250 { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+@keyframes blink-500 { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+
+.led-blink-100 { animation: blink-100 0.2s infinite; }
+.led-blink-250 { animation: blink-250 0.5s infinite; }
+.led-blink-500 { animation: blink-500 1s infinite; }
+.led-on { opacity: 1; }
+.led-off { opacity: 0.1; }

@@ -1,0 +1,22 @@
+<configuration name="logfile.conf" description="File Logging">
+  <settings>
+    <!-- Also rotate on SIGHUP (e.g. a manual fsctl) -->
+    <param name="rotate-on-hup" value="true"/>
+  </settings>
+  <profiles>
+    <profile name="default">
+      <settings>
+        <!-- Pi SD-card bound: roll the log at ~100 MB and keep only 3 rotated
+             files, so FreeSWITCH's own freeswitch.log tops out around 300 MB
+             (the stock image default is ~1 GB x 32 = 32 GB, which would fill a
+             29 GB card). Docker's json-file cap bounds stdout separately. -->
+        <param name="rollover" value="104857600"/>
+        <param name="maximum-rotate" value="3"/>
+        <param name="uuid" value="true"/>
+      </settings>
+      <mappings>
+        <map name="all" value="console,debug,info,notice,warning,err,crit,alert"/>
+      </mappings>
+    </profile>
+  </profiles>
+</configuration>

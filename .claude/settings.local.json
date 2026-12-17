@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 -m py_compile app/settings_store.py app/settings_routes.py app/auth.py app/monitoring/email_alerts.py app/monitoring/health_alerts.py app/main.py)",
+      "Bash(python3 -)",
+      "Bash(sed -n '/CREATE TABLE.*announcement_logs/,/\\);/p' pas-backend/migrations/schema.sql)",
+      "Bash(sed -n '/CREATE TABLE.*zones/,/\\);/p' pas-backend/migrations/schema.sql)",
+      "Bash(python3 -c \"import fastapi; print\\('fastapi', fastapi.__version__\\)\")"
+    ]
+  }
+}

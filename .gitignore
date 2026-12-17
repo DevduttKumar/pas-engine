@@ -1,0 +1,14 @@
+node_modules/
+.next/
+__pycache__/
+*.pyc
+*.wav
+*.mp3
+.env
+.DS_Store
+venv/
+.venv/
+.pgdata/
+pas-backend/models/piper/*.onnx
+pas-backend/models/piper/*.onnx.json
+pas-backend/recordings/

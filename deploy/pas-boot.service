@@ -1,0 +1,45 @@
+# systemd unit: bring PAS Docker + PM2 up in order after every boot.
+#
+# Install (as root, from the repo on the Pi):
+#   sudo bash deploy/install-pas-boot.sh
+#
+# Or manually:
+#   sudo install -o root -g root -m 755 deploy/pas-boot.sh /usr/local/sbin/pas-boot.sh
+#   # edit User/PAS_ROOT below if not ads + /home/ads/pas-engine
+#   sudo cp deploy/pas-boot.service /etc/systemd/system/pas-boot.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now pas-boot.service
+#
+# Status / recovery:
+#   systemctl status pas-boot
+#   journalctl -u pas-boot -b --no-pager
+#   cat /var/lib/pas/boot-status
+#   sudo systemctl start pas-boot          # manual re-run
+#   tail -f /var/log/pas/boot.log
+
+[Unit]
+Description=PAS Engine boot (Docker compose + PM2 host processes)
+Documentation=file:///home/ads/pas-engine/DEPLOYMENT.md
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=ads
+Group=ads
+# docker CLI must talk to the daemon; gpio for pas-led
+SupplementaryGroups=docker gpio
+Environment=HOME=/home/ads
+Environment=PAS_ROOT=/home/ads/pas-engine
+Environment=PAS_USER=ads
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# Give FreeSWITCH / first compose a long runway on SD cards
+TimeoutStartSec=360
+ExecStart=/usr/local/sbin/pas-boot.sh
+# Do not kill long-running children — we only orchestrate start
+KillMode=process
+
+[Install]
+WantedBy=multi-user.target

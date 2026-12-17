@@ -1,0 +1,8 @@
+<include>
+  <extension name="PAS_Test_9090">
+    <condition field="destination_number" expression="^9090$">
+      <action application="answer"/>
+      <action application="park"/>
+    </condition>
+  </extension>
+</include>

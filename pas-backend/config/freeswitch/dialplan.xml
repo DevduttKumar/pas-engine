@@ -1,0 +1,63 @@
+<include>
+  <context name='public'>
+    
+    <extension name='pas_entry'>
+        <condition field='destination_number' expression='^9090$'>
+            <action application='answer'/>
+            <action application='sleep' data='1000'/>
+            <action application='read' data='4 4 /usr/share/freeswitch/sounds/custom/welcome_pin.wav pin_entered 10000 #'/>
+            <action application='set' data='pas_state=PIN_ENTERED'/>
+            <action application='park'/>
+        </condition>
+    </extension>
+
+    <extension name='pas_retry_pin'>
+        <condition field='destination_number' expression='^retry_pin$'>
+            <action application='read' data='4 4 /usr/share/freeswitch/sounds/custom/auth_fail.wav pin_entered 10000 #'/>
+            <action application='set' data='pas_state=PIN_ENTERED'/>
+            <action application='park'/>
+        </condition>
+    </extension>
+
+    <extension name='pas_max_retries'>
+        <condition field='destination_number' expression='^max_retries$'>
+            <action application='playback' data='/usr/share/freeswitch/sounds/custom/max_retries.wav'/>
+            <action application='hangup'/>
+        </condition>
+    </extension>
+
+    <extension name='pas_ask_zone'>
+        <condition field='destination_number' expression='^ask_zone$'>
+            <action application='read' data='1 1 file_string:///usr/share/freeswitch/sounds/custom/auth_success.wav!/usr/share/freeswitch/sounds/custom/zone_menu.wav zone_entered 10000 #'/>
+            <action application='set' data='pas_state=ZONE_ENTERED'/>
+            <action application='park'/>
+        </condition>
+    </extension>
+
+    <extension name='pas_retry_zone'>
+        <condition field='destination_number' expression='^retry_zone$'>
+            <action application='read' data='1 1 /usr/share/freeswitch/sounds/custom/zone_menu.wav zone_entered 10000 #'/>
+            <action application='set' data='pas_state=ZONE_ENTERED'/>
+            <action application='park'/>
+        </condition>
+    </extension>
+
+    <extension name='pas_record_zone_universal'>
+        <condition field='destination_number' expression='^record_zone_(\d+)$'>
+            <action application='playback' data='file_string:///usr/share/freeswitch/sounds/custom/auth_success.wav!/usr/share/freeswitch/sounds/custom/record_prompt.wav'/>
+            <action application='set' data='playback_terminators=0'/>
+            <action application='record' data='/tmp/ann_${uuid}.wav 60'/>
+            <action application='set' data='pas_state=RECORDING_DONE'/>
+            <action application='park'/>
+        </condition>
+    </extension>
+
+    <extension name='pas_goodbye'>
+        <condition field='destination_number' expression='^goodbye$'>
+            <action application='playback' data='/usr/share/freeswitch/sounds/custom/msg_received.wav'/>
+            <action application='hangup'/>
+        </condition>
+    </extension>
+
+  </context>
+</include>

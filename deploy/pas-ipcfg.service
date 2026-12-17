@@ -1,0 +1,39 @@
+# systemd unit for the PAS IP-config listener — an alternative to running it under PM2.
+#
+# This is the daemon Hercules talks to in order to re-address the Pi. It must run on the
+# host (it reconfigures the host's own interface) and as the user that holds the sudoers
+# grant for /usr/local/sbin/pas-set-ip.sh.
+#
+# Install:
+#   1. Edit User= and the two absolute paths below to match your Pi.
+#   2. Install the root helper and the sudoers grant first — without them the daemon
+#      starts but every change is refused:
+#        sudo install -o root -g root -m 755 deploy/pas-set-ip.sh /usr/local/sbin/pas-set-ip.sh
+#        sudo install -d -o ads -g ads -m 755 /var/lib/pas
+#        echo 'ads ALL=(root) NOPASSWD: /usr/local/sbin/pas-set-ip.sh' | sudo tee /etc/sudoers.d/pas-ip
+#        sudo chmod 440 /etc/sudoers.d/pas-ip
+#   3. sudo cp deploy/pas-ipcfg.service /etc/systemd/system/
+#      sudo systemctl daemon-reload && sudo systemctl enable --now pas-ipcfg
+#   4. Check:  systemctl status pas-ipcfg   /   journalctl -u pas-ipcfg -f
+#
+# If you use PM2 for pas-ipcfg (ecosystem.config.js) you do NOT need this unit.
+#
+# Restart=always, not on-failure: this daemon holds the revert timer for an unconfirmed
+# address change. If it dies it must come back, because on startup it reverts any change
+# that was never confirmed.
+
+[Unit]
+Description=PAS Engine IP Configuration Listener
+After=network.target NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=simple
+User=ads
+WorkingDirectory=/home/ads/pas-engine/pas-backend
+ExecStart=/home/ads/pas-engine/pas-backend/venv/bin/python /home/ads/pas-engine/pas-backend/services/ip_config_listener.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

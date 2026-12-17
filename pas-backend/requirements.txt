@@ -1,0 +1,38 @@
+fastapi==0.110.0
+uvicorn[standard]==0.28.0
+python-multipart==0.0.9
+asyncpg>=0.30.0
+redis==5.0.3
+psycopg2-binary
+passlib[bcrypt]
+pyjwt
+python-dotenv
+azure-cognitiveservices-speech==1.34.0
+python-dotenv==1.0.0
+
+# Local offline neural TTS (default engine; espeak-ng is the fallback binary).
+# Invoked as the `piper` CLI by app/tts_piper.py — install into the venv so the
+# console script lands on PATH (a bare system `pip install` is blocked by PEP 668
+# on Raspberry Pi OS).
+piper-tts
+
+# ==========================================
+# MONITORING & ALERTING
+# ==========================================
+
+# Prometheus-format metrics endpoint (/metrics)
+prometheus-client==0.20.0
+
+# SNMP for NMS integration (lextudio fork for Python 3.12+)
+pysnmp-lextudio==5.0.33
+
+# System monitoring
+psutil==5.9.8
+setuptools==69.5.1
+pyasn1==0.4.8
+sqlalchemy==2.0.47
+pyasyncore==1.0.5
+
+# HTTP client for alert webhooks
+requests==2.31.0
+httpx==0.27.0
